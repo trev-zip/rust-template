@@ -211,11 +211,17 @@ test_application_forgejo() (
   cd "$project"
   git add -A
   git commit --quiet --message 'Initial commit'
+  # Pushes go to a local repository whose history the push replaces
+  git init --quiet --bare "$tmp/hello-fj-origin.git"
+  git -C "$tmp/upstream" push --quiet "$tmp/hello-fj-origin.git" HEAD:main
+  git config --global url."$tmp/hello-fj-origin.git".pushInsteadOf https://git.example.com/octo/hello-fj.git
   # Forgejo (detected), application, no GitHub, no Gitea, no Tangled, no
-  # publishing, no Zed, no VS Code, no Claude Code, no T3 Code
-  printf '%s\n' '' n n n n n n n n n | bash ./init.sh 'Hello FJ' 'Says hello'
+  # publishing, no Zed, no VS Code, no Claude Code, no T3 Code, force push
+  printf '%s\n' '' n n n n n n n n n y | bash ./init.sh 'Hello FJ' 'Says hello'
 
   assert_initialized https://git.example.com/octo/hello-fj hello-fj test@example.com
+  assert_eq "$(git -C "$tmp/hello-fj-origin.git" rev-parse main)" "$(git rev-parse HEAD)" 'pushed main'
+  assert_eq "$(git rev-parse --abbrev-ref 'main@{upstream}')" origin/main 'main upstream'
   assert_missing .claude .tangled t3.json
   [[ -f .agents/skills/template-sync/SKILL.md ]] || fail '.agents/skills is missing'
   assert_contains README.md \
